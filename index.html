@@ -1,0 +1,1503 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Disaster Recovery for Red Hat OpenShift AI — Active/Active Architecture</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Red+Hat+Display:wght@400;700;800;900&family=Red+Hat+Text:wght@300;400;500;700&family=Red+Hat+Mono:wght@400;500&display=swap" rel="stylesheet">
+<script src="https://cdn.jsdelivr.net/npm/mermaid@10/dist/mermaid.min.js"></script>
+<style>
+/* ===== RESET & BASE ===== */
+*,*::before,*::after{margin:0;padding:0;box-sizing:border-box}
+html{scroll-behavior:smooth;font-size:16px}
+body{background:#151515;color:#C8C8C8;font-family:'Red Hat Text',sans-serif;font-weight:300;line-height:1.7;overflow-x:hidden}
+::selection{background:#EE0000;color:#fff}
+::-webkit-scrollbar{width:8px}
+::-webkit-scrollbar-track{background:#111}
+::-webkit-scrollbar-thumb{background:#333;border-radius:4px}
+::-webkit-scrollbar-thumb:hover{background:#EE0000}
+
+/* ===== LAYOUT ===== */
+.sidebar{position:fixed;top:0;left:0;width:280px;height:100vh;background:#111;border-right:1px solid #222;overflow-y:auto;z-index:100;padding:20px 0}
+.sidebar-header{padding:0 20px 16px;border-bottom:1px solid #222;margin-bottom:12px}
+.sidebar-brand{font-family:'Red Hat Display',sans-serif;font-size:11px;font-weight:700;color:#EE0000;letter-spacing:0.15em;text-transform:uppercase}
+.sidebar-title{font-family:'Red Hat Display',sans-serif;font-size:14px;font-weight:800;color:#fff;margin-top:6px;line-height:1.3}
+.sidebar nav{padding:0 12px}
+.sidebar a{display:block;padding:6px 12px;font-size:12px;color:#888;text-decoration:none;border-left:2px solid transparent;margin-bottom:1px;line-height:1.4}
+.sidebar a:hover,.sidebar a.active{color:#fff;border-left-color:#EE0000;background:rgba(238,0,0,0.06)}
+.sidebar a .snum{color:#EE0000;font-weight:700;margin-right:6px;font-size:10px}
+
+.main{margin-left:280px;max-width:960px;padding:40px 60px 120px}
+
+/* ===== TYPOGRAPHY ===== */
+h1{font-family:'Red Hat Display',sans-serif;font-size:42px;font-weight:900;color:#fff;line-height:1.15;margin-bottom:12px}
+h1 span.red{color:#EE0000}
+h2{font-family:'Red Hat Display',sans-serif;font-size:28px;font-weight:800;color:#fff;margin-top:56px;margin-bottom:4px}
+h3{font-family:'Red Hat Display',sans-serif;font-size:18px;font-weight:700;color:#fff;margin-top:28px;margin-bottom:8px}
+.section-num{display:inline-block;font-family:'Red Hat Display',sans-serif;font-size:11px;font-weight:700;color:#EE0000;background:rgba(238,0,0,0.12);width:26px;height:26px;border-radius:50%;text-align:center;line-height:26px;margin-right:8px}
+.heading-rule{width:60px;height:3px;background:#EE0000;margin:8px 0 20px}
+.subtitle{font-size:14px;color:#888;font-weight:300;margin-bottom:6px}
+p{margin-bottom:14px}
+strong{color:#fff;font-weight:500}
+.highlight{color:#EE0000;font-weight:500}
+
+/* ===== TABLES ===== */
+table{width:100%;border-collapse:collapse;margin:16px 0 24px;font-size:13px}
+th{text-align:left;font-family:'Red Hat Display',sans-serif;font-weight:700;font-size:11px;text-transform:uppercase;letter-spacing:0.08em;color:#888;padding:10px 12px;border-bottom:2px solid #EE0000}
+td{padding:9px 12px;border-bottom:1px solid #222;color:#C8C8C8;font-weight:300}
+td:first-child{color:#fff;font-weight:500}
+tr:hover td{background:rgba(238,0,0,0.03)}
+
+/* ===== CODE BLOCKS ===== */
+.code-block{background:#0D0D0D;border:1px solid #222;border-top:3px solid #EE0000;padding:18px 20px;margin:14px 0 24px;overflow-x:auto;font-family:'Red Hat Mono',monospace;font-size:12px;line-height:1.8;color:#C8C8C8}
+.code-block .kw{color:#EE0000;font-weight:500}
+.code-block .val{color:#7EC8E3}
+.code-block .str{color:#A8D8A8}
+.code-block .cmt{color:#555;font-style:italic}
+
+/* ===== CALLOUT BOXES ===== */
+.callout{background:#1C1C1C;border-left:3px solid #EE0000;padding:16px 20px;margin:16px 0 24px;font-size:13px;line-height:1.7}
+.callout strong{color:#EE0000}
+.callout.warn{border-left-color:#FF8800}
+.callout.warn strong{color:#FF8800}
+
+/* ===== METRIC BOXES ===== */
+.metrics{display:grid;grid-template-columns:repeat(3,1fr);gap:20px;margin:20px 0 28px}
+.metric{background:#1C1C1C;border-top:3px solid #EE0000;padding:20px}
+.metric-val{font-family:'Red Hat Display',sans-serif;font-size:36px;font-weight:900;color:#fff}
+.metric-label{font-size:12px;color:#A0A0A0;margin-top:6px}
+
+/* ===== DIAGRAM ===== */
+.diagram-container{background:#1A1A1A;border:1px solid #222;padding:24px;margin:20px 0 28px;overflow-x:auto}
+.diagram-title{font-family:'Red Hat Display',sans-serif;font-size:11px;font-weight:700;text-transform:uppercase;letter-spacing:0.12em;color:#888;margin-bottom:14px}
+.mermaid{display:flex;justify-content:center}
+
+/* ===== GRID LAYOUTS ===== */
+.grid-2{display:grid;grid-template-columns:1fr 1fr;gap:20px;margin:16px 0 24px}
+.grid-3{display:grid;grid-template-columns:1fr 1fr 1fr;gap:16px;margin:16px 0 24px}
+.grid-4{display:grid;grid-template-columns:1fr 1fr 1fr 1fr;gap:14px;margin:16px 0 24px}
+.card{background:#1C1C1C;border-top:3px solid #EE0000;padding:18px 20px}
+.card-title{font-family:'Red Hat Display',sans-serif;font-size:14px;font-weight:700;color:#fff;margin-bottom:8px}
+.card-sub{font-size:12px;color:#888;font-weight:300;line-height:1.6}
+.card-tag{display:inline-block;font-size:10px;font-weight:700;color:#151515;background:#EE0000;padding:2px 8px;margin-top:8px}
+
+/* ===== TITLE SECTION ===== */
+.hero{padding:60px 0 40px;border-bottom:1px solid #222;margin-bottom:20px}
+.hero-meta{display:flex;gap:40px;margin-top:32px}
+.hero-meta-item .label{font-size:10px;text-transform:uppercase;letter-spacing:0.12em;color:#666;margin-bottom:3px}
+.hero-meta-item .value{font-size:14px;color:#fff;font-weight:500}
+
+/* ===== FOOTER ===== */
+.page-footer{margin-top:80px;padding:24px 0;border-top:1px solid #222;text-align:center;font-size:11px;color:#555}
+.page-footer strong{color:#EE0000;font-family:'Red Hat Display',sans-serif}
+
+/* ===== RESPONSIVE ===== */
+@media(max-width:1024px){
+  .sidebar{display:none}
+  .main{margin-left:0;padding:24px 20px 80px}
+  .metrics{grid-template-columns:1fr}
+  .grid-2,.grid-3,.grid-4{grid-template-columns:1fr}
+}
+@media print{
+  .sidebar{display:none}
+  .main{margin-left:0;max-width:100%}
+  body{background:#fff;color:#333}
+  h1,h2,h3,.metric-val,td:first-child,strong{color:#000}
+  .red-bar,.heading-rule,.card,.metric{border-color:#EE0000}
+}
+</style>
+</head>
+<body>
+
+<!-- ===== SIDEBAR ===== -->
+<div class="sidebar">
+  <div class="sidebar-header">
+    <div class="sidebar-brand">Red Hat OpenShift AI</div>
+    <div class="sidebar-title">Disaster Recovery<br>Architecture</div>
+  </div>
+  <nav>
+    <a href="#s1"><span class="snum">01</span>Title &amp; Overview</a>
+    <a href="#s2"><span class="snum">02</span>Executive Summary</a>
+    <a href="#s3"><span class="snum">03</span>DR Strategy Overview</a>
+    <a href="#s4"><span class="snum">04</span>Config A: On-Prem + ARO</a>
+    <a href="#s5"><span class="snum">05</span>Config B: DC1 + DC2</a>
+    <a href="#s6"><span class="snum">06</span>Network — Config A</a>
+    <a href="#s7"><span class="snum">07</span>Network — Config B</a>
+    <a href="#s8"><span class="snum">08</span>ACM Management</a>
+    <a href="#s9"><span class="snum">09</span>Storage Replication</a>
+    <a href="#s10"><span class="snum">10</span>MCG Configuration</a>
+    <a href="#s11"><span class="snum">11</span>Model Registry DR</a>
+    <a href="#s12"><span class="snum">12</span>Model Artifacts DR</a>
+    <a href="#s13"><span class="snum">13</span>DS Pipelines DR</a>
+    <a href="#s14"><span class="snum">14</span>MLflow DR</a>
+    <a href="#s15"><span class="snum">15</span>Workbench DR</a>
+    <a href="#s16"><span class="snum">16</span>Training Dataset DR</a>
+    <a href="#s17"><span class="snum">17</span>Model Serving A/A</a>
+    <a href="#s18"><span class="snum">18</span>GLB Configuration</a>
+    <a href="#s19"><span class="snum">19</span>RTO/RPO Targets</a>
+    <a href="#s20"><span class="snum">20</span>Failover: Site Failure</a>
+    <a href="#s21"><span class="snum">21</span>Failover: Partial</a>
+    <a href="#s22"><span class="snum">22</span>Failback Procedures</a>
+    <a href="#s23"><span class="snum">23</span>Monitoring &amp; Alerting</a>
+    <a href="#s24"><span class="snum">24</span>Security</a>
+    <a href="#s25"><span class="snum">25</span>DR Testing Strategy</a>
+    <a href="#s26"><span class="snum">26</span>Cost Considerations</a>
+    <a href="#s27"><span class="snum">27</span>Config A vs B</a>
+    <a href="#s28"><span class="snum">28</span>Component DR Mapping</a>
+    <a href="#s29"><span class="snum">29</span>Implementation Roadmap</a>
+    <a href="#s30"><span class="snum">30</span>Key Takeaways</a>
+    <a href="#s31"><span class="snum">31</span>Appendix: Ports &amp; Versions</a>
+  </nav>
+</div>
+
+<!-- ===== MAIN CONTENT ===== -->
+<div class="main">
+
+<!-- ========== SECTION 1: TITLE ========== -->
+<section id="s1">
+<div class="hero">
+  <div style="font-family:'Red Hat Display',sans-serif;font-size:11px;font-weight:700;color:#EE0000;letter-spacing:0.15em;text-transform:uppercase;margin-bottom:24px">Red Hat OpenShift AI &middot; Reference Architecture</div>
+  <h1>Disaster Recovery<br><span class="red">Active/Active</span> Architecture</h1>
+  <p style="font-size:16px;color:#A0A0A0;max-width:680px">Comprehensive DR strategy for Red Hat OpenShift AI 3.4 workloads across hybrid cloud and sovereign on-premises configurations with 70/30 active/active traffic distribution.</p>
+  <div class="hero-meta">
+    <div class="hero-meta-item"><div class="label">Author</div><div class="value">Abhishek Vijra</div></div>
+    <div class="hero-meta-item"><div class="label">Platform</div><div class="value">RHOAI 3.4 on OCP 4.x</div></div>
+    <div class="hero-meta-item"><div class="label">Configurations</div><div class="value">Hybrid Cloud + Sovereign</div></div>
+    <div class="hero-meta-item"><div class="label">Date</div><div class="value">2026</div></div>
+  </div>
+</div>
+</section>
+
+<!-- ========== SECTION 2: EXECUTIVE SUMMARY ========== -->
+<section id="s2">
+<h2><span class="section-num">2</span> Executive Summary</h2>
+<div class="subtitle">Why DR for AI/ML matters</div>
+<div class="heading-rule"></div>
+
+<div class="metrics">
+  <div class="metric"><div class="metric-val">$300K+</div><div class="metric-label">Average cost per hour of AI/ML downtime for enterprise workloads</div></div>
+  <div class="metric"><div class="metric-val">70 / 30</div><div class="metric-label">Active/Active traffic split ensuring continuous secondary site validation</div></div>
+  <div class="metric"><div class="metric-val">&lt;15 min</div><div class="metric-label">Target RTO for complete site failover with automated procedures</div></div>
+</div>
+
+<p>AI/ML workloads involve complex interdependencies between <span class="highlight">model registries</span>, <span class="highlight">training pipelines</span>, <span class="highlight">serving infrastructure</span>, and large-scale datasets. A failure in any single component can halt model inference and disrupt business-critical predictions across the organization.</p>
+<p>This architecture addresses every RHOAI layer with purpose-built replication: Model Registry (PostgreSQL streaming), DS Pipelines (MySQL GTID), Model Artifacts (MCG bucket replication), and Model Serving (KServe Active/Active) — across both hybrid cloud and sovereign on-premises configurations.</p>
+</section>
+
+<!-- ========== SECTION 3: DR STRATEGY OVERVIEW ========== -->
+<section id="s3">
+<h2><span class="section-num">3</span> DR Strategy Overview</h2>
+<div class="subtitle">Active/Active 70/30 design principles</div>
+<div class="heading-rule"></div>
+
+<p>The architecture is built on five core design principles that ensure both sites are always operational, validated, and ready for instant failover.</p>
+
+<table>
+<thead><tr><th>Principle</th><th>Description</th><th>Benefit</th></tr></thead>
+<tbody>
+<tr><td>Active/Active 70/30</td><td>Both sites serve live production traffic at all times</td><td>Secondary is continuously validated with real workloads</td></tr>
+<tr><td>Component-level DR</td><td>Each RHOAI component has its own optimized replication strategy</td><td>Tailored RPO/RTO per component based on data characteristics</td></tr>
+<tr><td>GitOps-driven</td><td>All configurations managed via ArgoCD from Git repositories</td><td>Consistent, auditable, and reproducible deployments</td></tr>
+<tr><td>ACM-governed</td><td>Centralized policy management via Red Hat ACM Hub</td><td>Uniform security posture, RBAC, and compliance across sites</td></tr>
+<tr><td>Gradual failback</td><td>Traffic restored in phases: 10% &rarr; 30% &rarr; 70%</td><td>Risk-minimized recovery with validation at each stage</td></tr>
+</tbody>
+</table>
+
+<div class="grid-2">
+  <div class="card">
+    <div class="card-title">Config A: Hybrid Cloud</div>
+    <div class="card-sub"><strong>Primary:</strong> On-Premises (70%) &mdash; <strong>Secondary:</strong> Azure Red Hat OpenShift (30%)<br><strong>Network:</strong> ExpressRoute + VPN backup<br><strong>Best for:</strong> Cloud-forward enterprises seeking elastic burst capacity</div>
+  </div>
+  <div class="card">
+    <div class="card-title">Config B: Sovereign On-Prem</div>
+    <div class="card-sub"><strong>Primary:</strong> On-Prem DC1 (70%) &mdash; <strong>Secondary:</strong> On-Prem DC2 (30%)<br><strong>Network:</strong> Dark Fibre / MPLS backup<br><strong>Best for:</strong> Regulated industries requiring full data sovereignty</div>
+  </div>
+</div>
+</section>
+
+<!-- ========== SECTION 4: CONFIG A ARCHITECTURE ========== -->
+<section id="s4">
+<h2><span class="section-num">4</span> Config A: On-Prem + ARO Architecture</h2>
+<div class="subtitle">Hybrid cloud deployment with Azure Red Hat OpenShift</div>
+<div class="heading-rule"></div>
+
+<p>Config A deploys the primary RHOAI stack on-premises handling 70% of production traffic, with Azure Red Hat OpenShift (ARO) as the secondary site handling 30%. Azure Traffic Manager provides DNS-based weighted routing with health probes.</p>
+
+<div class="diagram-container">
+<div class="diagram-title">Config A — Hybrid Cloud Architecture</div>
+<div class="mermaid">
+graph TB
+    subgraph GLB["Global Load Balancer — Azure Traffic Manager"]
+        TM["DNS Weighted Routing<br/>Health Probes /healthz · TTL 30s"]
+    end
+    subgraph HUB["Red Hat ACM Hub"]
+        ACM["Policies · Observability · GitOps"]
+    end
+    subgraph PRIMARY["On-Premises Primary — 70% Traffic"]
+        OCP1["OCP 4.x + RHOAI 3.4"]
+        KS1["KServe<br/>Model Serving"]
+        MR1["Model Registry<br/>PostgreSQL Primary"]
+        DSP1["DS Pipelines<br/>MySQL + Argo"]
+        MLF1["MLflow<br/>Tracking Server"]
+        ODF1["ODF / Ceph + MCG"]
+    end
+    subgraph SECONDARY["ARO Secondary — 30% Traffic"]
+        OCP2["OCP 4.x + RHOAI 3.4"]
+        KS2["KServe<br/>Model Serving"]
+        MR2["Model Registry<br/>PostgreSQL Replica"]
+        DSP2["DS Pipelines<br/>MySQL Replica"]
+        MLF2["MLflow<br/>Tracking Server"]
+        ODF2["ODF / Ceph + MCG"]
+    end
+    TM -->|"70%"| OCP1
+    TM -->|"30%"| OCP2
+    ACM -.->|manage| OCP1
+    ACM -.->|manage| OCP2
+    ODF1 <-->|"MCG Bucket Replication"| ODF2
+    MR1 -->|"PG Streaming"| MR2
+    DSP1 -->|"MySQL GTID"| DSP2
+    style GLB fill:#1C1C1C,stroke:#EE0000,color:#fff
+    style HUB fill:#2a0a0a,stroke:#EE0000,color:#EE0000
+    style PRIMARY fill:#1A1A1A,stroke:#333,color:#fff
+    style SECONDARY fill:#1A1A1A,stroke:#333,color:#fff
+</div>
+</div>
+
+<table>
+<thead><tr><th>Component</th><th>Primary (On-Prem)</th><th>Secondary (ARO)</th><th>Replication</th></tr></thead>
+<tbody>
+<tr><td>Model Serving</td><td>KServe — active (70%)</td><td>KServe — active (30%)</td><td>GLB weighted routing</td></tr>
+<tr><td>Model Registry</td><td>PostgreSQL primary</td><td>PostgreSQL streaming replica</td><td>WAL shipping (RPO &lt;30s)</td></tr>
+<tr><td>DS Pipelines</td><td>MySQL primary + Argo Workflows</td><td>MySQL GTID replica</td><td>Semi-sync (RPO ~30s)</td></tr>
+<tr><td>MLflow</td><td>PG + S3 primary</td><td>PG replica + S3 replicated</td><td>Streaming + MCG</td></tr>
+<tr><td>Storage</td><td>ODF / Ceph + MCG</td><td>ODF / Ceph + MCG</td><td>RBD mirror + bucket repl</td></tr>
+<tr><td>Network</td><td>On-prem firewall + LB</td><td>Azure NSG + LB</td><td>ExpressRoute + VPN backup</td></tr>
+</tbody>
+</table>
+</section>
+
+<!-- ========== SECTION 5: CONFIG B ARCHITECTURE ========== -->
+<section id="s5">
+<h2><span class="section-num">5</span> Config B: On-Prem DC1 + DC2</h2>
+<div class="subtitle">Sovereign dual data center — full data sovereignty with dark fibre</div>
+<div class="heading-rule"></div>
+
+<p>Config B maintains all data within organization-owned data centers, connected via dark fibre (10–100 Gbps) with MPLS backup. This configuration is ideal for regulated industries — finance, government, healthcare — where data residency requirements prohibit cloud storage.</p>
+
+<div class="diagram-container">
+<div class="diagram-title">Config B — Sovereign Dual Data Center Architecture</div>
+<div class="mermaid">
+graph TB
+    subgraph GLB["Global Load Balancer — F5 GTM / GSLB"]
+        F5["DNS Weighted Routing 70/30<br/>Health Probes · TTL 30s"]
+    end
+    subgraph HUB["Red Hat ACM Hub"]
+        ACM2["Policies · Observability · GitOps"]
+    end
+    subgraph DC1["On-Prem DC1 — Primary 70%"]
+        OCP3["OCP 4.x + RHOAI 3.4"]
+        KS3["KServe · Model Serving"]
+        MR3["Model Registry · PG Primary"]
+        DSP3["DS Pipelines · MySQL"]
+        MLF3["MLflow · Tracking"]
+        ODF3["ODF / Ceph + MCG"]
+    end
+    subgraph DC2["On-Prem DC2 — Secondary 30%"]
+        OCP4["OCP 4.x + RHOAI 3.4"]
+        KS4["KServe · Model Serving"]
+        MR4["Model Registry · PG Replica"]
+        DSP4["DS Pipelines · MySQL Replica"]
+        MLF4["MLflow · Tracking"]
+        ODF4["ODF / Ceph + MCG"]
+    end
+    F5 -->|"70%"| OCP3
+    F5 -->|"30%"| OCP4
+    ACM2 -.->|manage| OCP3
+    ACM2 -.->|manage| OCP4
+    ODF3 <-->|"MCG + RBD Mirror"| ODF4
+    MR3 -->|"PG Streaming"| MR4
+    DSP3 -->|"MySQL GTID"| DSP4
+    DC1 <-->|"Dark Fibre 10-100 Gbps / MPLS Backup"| DC2
+    style GLB fill:#1C1C1C,stroke:#EE0000,color:#fff
+    style HUB fill:#2a0a0a,stroke:#EE0000,color:#EE0000
+    style DC1 fill:#1A1A1A,stroke:#333,color:#fff
+    style DC2 fill:#1A1A1A,stroke:#333,color:#fff
+</div>
+</div>
+
+<div class="grid-3">
+  <div class="card">
+    <div class="card-title">Full Data Sovereignty</div>
+    <div class="card-sub">All data remains within organization-owned physical infrastructure — zero cloud dependency</div>
+  </div>
+  <div class="card">
+    <div class="card-title">Maximum Bandwidth</div>
+    <div class="card-sub">10–100 Gbps dark fibre enables near-real-time replication of TB-scale datasets</div>
+  </div>
+  <div class="card">
+    <div class="card-title">Regulatory Compliance</div>
+    <div class="card-sub">Meets strict data residency requirements for finance, government, and healthcare</div>
+  </div>
+</div>
+</section>
+
+<!-- ========== SECTION 6: NETWORK CONFIG A ========== -->
+<section id="s6">
+<h2><span class="section-num">6</span> Network Architecture — Config A</h2>
+<div class="subtitle">Azure ExpressRoute, Submariner, and DNS topology</div>
+<div class="heading-rule"></div>
+
+<div class="diagram-container">
+<div class="diagram-title">Config A — Network Topology</div>
+<div class="mermaid">
+graph TB
+    subgraph DNS["DNS Layer"]
+        ATM["Azure Traffic Manager<br/>Weighted 70/30"]
+    end
+    subgraph ONPREM["On-Premises Network"]
+        FW1["Firewall"] --> LB1["Load Balancer"]
+        LB1 --> OCP_A["OCP Cluster"]
+        OCP_A --> SUB1["Submariner GW<br/>:4500/UDP :4490/TCP"]
+    end
+    subgraph AZURE["Azure Network"]
+        NSG["NSG"] --> LB2["Azure LB"]
+        LB2 --> ARO_A["ARO Cluster"]
+        ARO_A --> SUB2["Submariner GW<br/>:4500/UDP :4490/TCP"]
+    end
+    ATM -->|"70%"| FW1
+    ATM -->|"30%"| NSG
+    SUB1 <-->|"ExpressRoute 1-10 Gbps"| SUB2
+    SUB1 <-.->|"VPN Backup 1.25 Gbps"| SUB2
+    style DNS fill:#1C1C1C,stroke:#EE0000,color:#fff
+    style ONPREM fill:#1A1A1A,stroke:#333,color:#fff
+    style AZURE fill:#1A1A1A,stroke:#333,color:#fff
+</div>
+</div>
+
+<table>
+<thead><tr><th>Parameter</th><th>Primary: ExpressRoute</th><th>Backup: IPSec VPN</th></tr></thead>
+<tbody>
+<tr><td>Bandwidth</td><td>1–10 Gbps (scalable)</td><td>Up to 1.25 Gbps</td></tr>
+<tr><td>Latency</td><td>&lt;10 ms typical</td><td>10–50 ms typical</td></tr>
+<tr><td>Encryption</td><td>MACsec (Layer 2)</td><td>IPSec IKEv2 (Layer 3)</td></tr>
+<tr><td>Failover time</td><td>N/A (primary)</td><td>&lt;30 seconds</td></tr>
+<tr><td>Monthly cost</td><td>$1,000–$10,000</td><td>$200–$500</td></tr>
+</tbody>
+</table>
+
+<p><strong>Submariner</strong> provides cross-cluster networking for service discovery and direct pod-to-pod communication using standard Kubernetes DNS names. <strong>CoreDNS</strong> with Submariner ServiceImport handles internal cross-cluster resolution, while Azure Traffic Manager manages external weighted routing.</p>
+
+<div class="callout"><strong>Key ports required:</strong> OCP API 6443/TCP · Submariner 4500/UDP, 4490/TCP · PostgreSQL 5432/TCP · MySQL 3306/TCP · S3 443/TCP · Ceph Monitor 6789/TCP · OSD 6800-7300/TCP</div>
+</section>
+
+<!-- ========== SECTION 7: NETWORK CONFIG B ========== -->
+<section id="s7">
+<h2><span class="section-num">7</span> Network Architecture — Config B</h2>
+<div class="subtitle">Dark fibre / MPLS and Submariner topology</div>
+<div class="heading-rule"></div>
+
+<div class="diagram-container">
+<div class="diagram-title">Config B — Network Topology</div>
+<div class="mermaid">
+graph TB
+    subgraph DNS2["DNS Layer"]
+        GTM["F5 GTM / GSLB<br/>Weighted 70/30"]
+    end
+    subgraph NET_DC1["DC1 Network"]
+        FW_A["Firewall"] --> LB_A["HAProxy / F5"]
+        LB_A --> OCP_B1["OCP Cluster"]
+        OCP_B1 --> SUB_A["Submariner GW"]
+    end
+    subgraph NET_DC2["DC2 Network"]
+        FW_B["Firewall"] --> LB_B["HAProxy / F5"]
+        LB_B --> OCP_B2["OCP Cluster"]
+        OCP_B2 --> SUB_B["Submariner GW"]
+    end
+    GTM -->|"70%"| FW_A
+    GTM -->|"30%"| FW_B
+    SUB_A <-->|"Dark Fibre 10-100 Gbps"| SUB_B
+    SUB_A <-.->|"MPLS Backup 1-10 Gbps"| SUB_B
+    style DNS2 fill:#1C1C1C,stroke:#EE0000,color:#fff
+    style NET_DC1 fill:#1A1A1A,stroke:#333,color:#fff
+    style NET_DC2 fill:#1A1A1A,stroke:#333,color:#fff
+</div>
+</div>
+
+<table>
+<thead><tr><th>Parameter</th><th>Primary: Dark Fibre</th><th>Backup: MPLS VPN</th></tr></thead>
+<tbody>
+<tr><td>Bandwidth</td><td>10–100 Gbps</td><td>1–10 Gbps</td></tr>
+<tr><td>Latency</td><td>&lt;1 ms (metro), &lt;5 ms (regional)</td><td>2–15 ms</td></tr>
+<tr><td>Encryption</td><td>MACsec / Layer 1 optical</td><td>IPSec overlay</td></tr>
+<tr><td>Failover time</td><td>N/A (primary)</td><td>&lt;15 seconds</td></tr>
+<tr><td>Monthly cost</td><td>$5,000–$50,000</td><td>$2,000–$15,000</td></tr>
+</tbody>
+</table>
+
+<div class="callout"><strong>Advantage:</strong> Dark fibre delivers 10–100&times; the bandwidth of ExpressRoute with sub-millisecond latency, enabling near-real-time replication of TB-scale training datasets — ideal for sovereign and regulated environments.</div>
+</section>
+
+<!-- ========== SECTION 8: ACM MANAGEMENT ========== -->
+<section id="s8">
+<h2><span class="section-num">8</span> ACM Multi-Cluster Management</h2>
+<div class="subtitle">Hub governance, policy propagation, and unified observability</div>
+<div class="heading-rule"></div>
+
+<p>Red Hat Advanced Cluster Management (ACM) Hub provides centralized governance across the entire DR topology. It manages both primary and secondary clusters via Klusterlet agents, enforcing consistent policies, RBAC, and observability.</p>
+
+<div class="diagram-container">
+<div class="diagram-title">ACM Hub — Multi-Cluster Governance</div>
+<div class="mermaid">
+graph TB
+    subgraph ACMHUB["ACM Hub Cluster"]
+        CLC["Cluster Lifecycle<br/>Controller"]
+        POL["Policy<br/>Engine"]
+        APP["Application<br/>Manager"]
+        GIT["GitOps<br/>ArgoCD"]
+        OBS["Observability<br/>Thanos + Grafana"]
+    end
+    subgraph POLICIES["Policy Types"]
+        P1["Configuration<br/>RHOAI operator, CRDs"]
+        P2["Certificate<br/>mTLS, CA rotation"]
+        P3["RBAC<br/>Roles, bindings"]
+        P4["Network<br/>NetworkPolicy, egress"]
+        P5["Storage<br/>StorageClass, ODF"]
+        P6["Compliance<br/>CIS benchmarks"]
+    end
+    subgraph MC1["Primary Cluster"]
+        K1["Klusterlet Agent"]
+    end
+    subgraph MC2["Secondary Cluster"]
+        K2["Klusterlet Agent"]
+    end
+    POL --> P1
+    POL --> P2
+    POL --> P3
+    POL --> P4
+    POL --> P5
+    POL --> P6
+    CLC --> K1
+    CLC --> K2
+    P1 -.-> K1
+    P1 -.-> K2
+    OBS -.->|metrics| K1
+    OBS -.->|metrics| K2
+    style ACMHUB fill:#2a0a0a,stroke:#EE0000,color:#fff
+    style POLICIES fill:#1C1C1C,stroke:#333,color:#fff
+    style MC1 fill:#1A1A1A,stroke:#EE0000,color:#fff
+    style MC2 fill:#1A1A1A,stroke:#EE0000,color:#fff
+</div>
+</div>
+
+<div class="grid-3">
+  <div class="card">
+    <div class="card-title">Thanos</div>
+    <div class="card-sub">Long-term metric storage aggregated across both clusters with global query capability</div>
+  </div>
+  <div class="card">
+    <div class="card-title">Grafana</div>
+    <div class="card-sub">Unified dashboards including DR Readiness scoring and cross-site health comparison</div>
+  </div>
+  <div class="card">
+    <div class="card-title">Alertmanager</div>
+    <div class="card-sub">Cross-cluster alert routing, escalation policies, and PagerDuty/Slack integration</div>
+  </div>
+</div>
+</section>
+
+<!-- ========== SECTION 9: STORAGE REPLICATION ========== -->
+<section id="s9">
+<h2><span class="section-num">9</span> Storage Replication Architecture</h2>
+<div class="subtitle">Four methods addressing block, object, and relational data tiers</div>
+<div class="heading-rule"></div>
+
+<p>Each RHOAI data tier uses a purpose-built replication method optimized for its characteristics — balancing RPO requirements, bandwidth consumption, and consistency guarantees.</p>
+
+<div class="diagram-container">
+<div class="diagram-title">Storage Replication — Cross-Site Data Flow</div>
+<div class="mermaid">
+graph LR
+    subgraph PRIMARY_STORAGE["Primary Site Storage"]
+        RBD1["Ceph RBD<br/>Block Volumes"]
+        MCG1["MCG / NooBaa<br/>S3 Object Store"]
+        PG1["PostgreSQL<br/>Primary"]
+        MY1["MySQL<br/>Primary"]
+    end
+    subgraph SECONDARY_STORAGE["Secondary Site Storage"]
+        RBD2["Ceph RBD<br/>Block Volumes"]
+        MCG2["MCG / NooBaa<br/>S3 Object Store"]
+        PG2["PostgreSQL<br/>Replica"]
+        MY2["MySQL<br/>Replica"]
+    end
+    RBD1 -->|"RBD Mirroring<br/>RPO ~5 min"| RBD2
+    MCG1 -->|"Bucket Replication<br/>RPO ~15 min"| MCG2
+    PG1 -->|"WAL Streaming<br/>RPO 0-30s"| PG2
+    MY1 -->|"GTID Semi-Sync<br/>RPO ~30s"| MY2
+    style PRIMARY_STORAGE fill:#1A1A1A,stroke:#333,color:#fff
+    style SECONDARY_STORAGE fill:#1A1A1A,stroke:#333,color:#fff
+</div>
+</div>
+
+<div class="grid-2">
+  <div class="card">
+    <div class="card-title">Ceph RBD Mirroring</div>
+    <div class="card-sub">Async image-level replication for block storage (workbench PVCs, pipeline volumes). Crash-consistent snapshots.</div>
+    <div class="card-tag">RPO ~5 min</div>
+  </div>
+  <div class="card">
+    <div class="card-title">MCG Bucket Replication</div>
+    <div class="card-sub">Async object-level replication for S3 data (model artifacts, training datasets, MLflow files). S3 versioning + checksums.</div>
+    <div class="card-tag">RPO ~15 min</div>
+  </div>
+  <div class="card">
+    <div class="card-title">PostgreSQL Streaming</div>
+    <div class="card-sub">Sync/async WAL shipping for Model Registry and MLflow metadata. Managed by Crunchy PGO with pgBackRest backups.</div>
+    <div class="card-tag">RPO 0–30 s</div>
+  </div>
+  <div class="card">
+    <div class="card-title">MySQL GTID Replication</div>
+    <div class="card-sub">Semi-synchronous replication for DS Pipelines run history and schedules. GTID-based position tracking.</div>
+    <div class="card-tag">RPO ~30 s</div>
+  </div>
+</div>
+</section>
+
+<!-- ========== SECTION 10: MCG CONFIGURATION ========== -->
+<section id="s10">
+<h2><span class="section-num">10</span> MCG Cross-Site Replication Configuration</h2>
+<div class="subtitle">BucketClass policy, NamespaceStore, and bandwidth estimates</div>
+<div class="heading-rule"></div>
+
+<p>MCG (Multi-Cloud Gateway / NooBaa) replication is configured at the BucketClass level, allowing different policies per data type. Each bucket can have independent replication rules, QoS priorities, and target stores.</p>
+
+<h3>BucketClass — Cross-Site Replication Policy</h3>
+<div class="code-block"><span class="kw">apiVersion:</span> <span class="val">noobaa.io/v1alpha1</span>
+<span class="kw">kind:</span> <span class="val">BucketClass</span>
+<span class="kw">metadata:</span>
+  <span class="kw">name:</span> <span class="str">model-artifacts-dr</span>
+  <span class="kw">namespace:</span> <span class="str">openshift-storage</span>
+<span class="kw">spec:</span>
+  <span class="kw">placementPolicy:</span>
+    <span class="kw">tiers:</span>
+    - <span class="kw">backingStores:</span>
+      - <span class="str">local-backing-store</span>
+  <span class="kw">replicationPolicy:</span>  <span class="cmt"># cross-site replication rule</span>
+    <span class="kw">rules:</span>
+    - <span class="kw">ruleId:</span> <span class="str">replicate-to-secondary</span>
+      <span class="kw">destination:</span>
+        <span class="kw">resource:</span> <span class="str">secondary-namespace-store</span></div>
+
+<h3>NamespaceStore — Remote S3 Target</h3>
+<div class="code-block"><span class="kw">apiVersion:</span> <span class="val">noobaa.io/v1alpha1</span>
+<span class="kw">kind:</span> <span class="val">NamespaceStore</span>
+<span class="kw">metadata:</span>
+  <span class="kw">name:</span> <span class="str">secondary-namespace-store</span>
+<span class="kw">spec:</span>
+  <span class="kw">type:</span> <span class="val">s3-compatible</span>
+  <span class="kw">s3Compatible:</span>
+    <span class="kw">endpoint:</span> <span class="str">https://s3.secondary-site.internal</span>
+    <span class="kw">targetBucket:</span> <span class="str">model-artifacts-dr-bucket</span>
+    <span class="kw">secret:</span>
+      <span class="kw">name:</span> <span class="str">secondary-s3-credentials</span></div>
+
+<h3>Replication Time Estimates</h3>
+<table>
+<thead><tr><th>Data Size</th><th>1 Gbps (Config A)</th><th>10 Gbps</th><th>100 Gbps (Config B)</th></tr></thead>
+<tbody>
+<tr><td>1 GB</td><td>~10 s</td><td>~1 s</td><td>&lt;1 s</td></tr>
+<tr><td>50 GB</td><td>~7 min</td><td>~45 s</td><td>~5 s</td></tr>
+<tr><td>500 GB</td><td>~70 min</td><td>~7 min</td><td>~45 s</td></tr>
+<tr><td>1 TB</td><td>~2.5 hr</td><td>~15 min</td><td>~90 s</td></tr>
+</tbody>
+</table>
+
+<div class="callout"><strong>Critical:</strong> Enable S3 object versioning on all replicated buckets. Partial replication of multi-file models causes serving failures — SHA-256 checksums verify integrity post-replication.</div>
+</section>
+
+<!-- ========== SECTION 11: MODEL REGISTRY DR ========== -->
+<section id="s11">
+<h2><span class="section-num">11</span> Model Registry DR</h2>
+<div class="subtitle">PostgreSQL streaming replication via Crunchy PGO</div>
+<div class="heading-rule"></div>
+
+<p>The Model Registry stores critical metadata: model versions, serving endpoints, deployment configurations, and lineage information. Loss of this data would prevent model deployment and rollback operations across the platform.</p>
+
+<div class="grid-2">
+  <div>
+    <table>
+    <thead><tr><th>Parameter</th><th>Value</th></tr></thead>
+    <tbody>
+    <tr><td>RPO</td><td>&lt;30s (async) / ~0s (sync mode)</td></tr>
+    <tr><td>RTO</td><td>&lt;5 min (auto-promote via PGO/Patroni)</td></tr>
+    <tr><td>Backup</td><td>pgBackRest — full weekly, incremental 4hr</td></tr>
+    <tr><td>Data size</td><td>1–10 GB typical</td></tr>
+    <tr><td>Replication mode</td><td>Streaming (WAL shipping)</td></tr>
+    <tr><td>Managed by</td><td>Crunchy PGO 5.5+</td></tr>
+    </tbody>
+    </table>
+  </div>
+  <div>
+    <h3>Crunchy PGO PostgresCluster</h3>
+    <div class="code-block"><span class="kw">apiVersion:</span> <span class="val">postgres-operator.crunchydata.com/v1beta1</span>
+<span class="kw">kind:</span> <span class="val">PostgresCluster</span>
+<span class="kw">metadata:</span>
+  <span class="kw">name:</span> <span class="str">model-registry-db</span>
+<span class="kw">spec:</span>
+  <span class="kw">standby:</span>
+    <span class="kw">enabled:</span> <span class="val">true</span>
+    <span class="kw">repoName:</span> <span class="str">repo1</span>
+    <span class="kw">host:</span> <span class="str">primary-pg.primary-site.svc</span>
+    <span class="kw">port:</span> <span class="val">5432</span>
+  <span class="kw">backups:</span>
+    <span class="kw">pgbackrest:</span>
+      <span class="kw">repos:</span>
+      - <span class="kw">name:</span> <span class="str">repo1</span>
+        <span class="kw">schedules:</span>
+          <span class="kw">full:</span> <span class="str">"0 2 * * 0"</span>  <span class="cmt"># weekly</span>
+          <span class="kw">incremental:</span> <span class="str">"0 */4 * * *"</span></div>
+  </div>
+</div>
+</section>
+
+<!-- ========== SECTION 12: MODEL ARTIFACTS DR ========== -->
+<section id="s12">
+<h2><span class="section-num">12</span> Model Artifacts &amp; Weights DR</h2>
+<div class="subtitle">MCG replication for multi-GB model files with version consistency</div>
+<div class="heading-rule"></div>
+
+<p>Model artifacts range from megabytes (classical ML models like scikit-learn) to hundreds of gigabytes (large language models). These files are stored in S3-compatible object storage and replicated via MCG cross-site bucket replication.</p>
+
+<table>
+<thead><tr><th>Model Type</th><th>Typical Size</th><th>Replication Time (1 Gbps)</th><th>Replication Time (10 Gbps)</th></tr></thead>
+<tbody>
+<tr><td>Classical ML (sklearn, XGBoost)</td><td>1–100 MB</td><td>&lt;1 s</td><td>&lt;1 s</td></tr>
+<tr><td>Deep Learning (PyTorch, TF)</td><td>100 MB–5 GB</td><td>1–50 s</td><td>&lt;5 s</td></tr>
+<tr><td>Large Language Models</td><td>5–200 GB</td><td>1–30 min</td><td>5–160 s</td></tr>
+<tr><td>Foundation Models (fine-tuned)</td><td>50–500 GB</td><td>7–70 min</td><td>40–400 s</td></tr>
+</tbody>
+</table>
+
+<div class="callout"><strong>Bandwidth planning:</strong> Allocate 40% of available inter-site bandwidth for model artifact replication. S3 object versioning ensures version consistency. SHA-256 checksums verify integrity after replication — partial replication of multi-file models (e.g., sharded LLMs) causes serving failures.</div>
+
+<div class="grid-3">
+  <div class="card">
+    <div class="card-title">RPO: ~15 min</div>
+    <div class="card-sub">MCG async cross-site bucket replication with configurable schedules</div>
+  </div>
+  <div class="card">
+    <div class="card-title">Versioning</div>
+    <div class="card-sub">S3 object versioning ensures model version consistency across sites</div>
+  </div>
+  <div class="card">
+    <div class="card-title">Integrity</div>
+    <div class="card-sub">SHA-256 checksums verify complete replication before serving activation</div>
+  </div>
+</div>
+</section>
+
+<!-- ========== SECTION 13: DS PIPELINES DR ========== -->
+<section id="s13">
+<h2><span class="section-num">13</span> Data Science Pipelines DR</h2>
+<div class="subtitle">Three-layer DR: MySQL metadata, GitOps definitions, MCG artifacts</div>
+<div class="heading-rule"></div>
+
+<p>DS Pipelines require a three-layer DR approach because pipeline data spans three distinct storage backends, each with different characteristics and replication requirements.</p>
+
+<div class="diagram-container">
+<div class="diagram-title">DS Pipelines — Three-Layer DR Architecture</div>
+<div class="mermaid">
+graph LR
+    subgraph LAYER1["Layer 1: Metadata"]
+        MY_P["MySQL Primary<br/>Run history, schedules"]
+        MY_R["MySQL Replica"]
+        MY_P -->|"GTID Semi-Sync<br/>RPO ~30s"| MY_R
+    end
+    subgraph LAYER2["Layer 2: Definitions"]
+        GIT["Git Repository<br/>Pipeline YAML, configs"]
+        ARGO1["ArgoCD Primary"]
+        ARGO2["ArgoCD Secondary"]
+        GIT -->|"GitOps sync"| ARGO1
+        GIT -->|"GitOps sync"| ARGO2
+    end
+    subgraph LAYER3["Layer 3: Artifacts"]
+        S3_P["S3 Primary<br/>Outputs, logs"]
+        S3_R["S3 Secondary"]
+        S3_P -->|"MCG Replication<br/>RPO ~15 min"| S3_R
+    end
+    style LAYER1 fill:#1A1A1A,stroke:#EE0000,color:#fff
+    style LAYER2 fill:#1A1A1A,stroke:#333,color:#fff
+    style LAYER3 fill:#1A1A1A,stroke:#333,color:#fff
+</div>
+</div>
+
+<table>
+<thead><tr><th>Layer</th><th>Data</th><th>Replication Method</th><th>RPO</th></tr></thead>
+<tbody>
+<tr><td>Metadata</td><td>Run history, schedules, parameters</td><td>MySQL GTID semi-sync replication</td><td>~30 s</td></tr>
+<tr><td>Definitions</td><td>Pipeline YAML, component configs</td><td>GitOps via ArgoCD (version-controlled)</td><td>~0 s</td></tr>
+<tr><td>Artifacts</td><td>Pipeline outputs, logs, intermediate data</td><td>MCG bucket replication</td><td>~15 min</td></tr>
+<tr><td>Container images</td><td>Pipeline step images</td><td>Mirror registry via Quay/Harbor</td><td>~30 min</td></tr>
+</tbody>
+</table>
+</section>
+
+<!-- ========== SECTION 14: MLFLOW DR ========== -->
+<section id="s14">
+<h2><span class="section-num">14</span> MLflow DR — Dual-Backend Replication</h2>
+<div class="subtitle">Synchronized replication of PostgreSQL tracking and S3 artifacts</div>
+<div class="heading-rule"></div>
+
+<p>MLflow uses two storage backends that must be replicated in coordination: a PostgreSQL database for experiment tracking metadata (experiments, runs, parameters, metrics) and an S3-compatible store for model files, plots, and data artifacts.</p>
+
+<div class="diagram-container">
+<div class="diagram-title">MLflow — Dual-Backend DR</div>
+<div class="mermaid">
+graph TB
+    subgraph MLFLOW_P["MLflow Primary"]
+        ML_P["MLflow Server"]
+        PG_ML1["PostgreSQL<br/>Experiments, Runs, Metrics"]
+        S3_ML1["S3 Bucket<br/>Models, Plots, Data"]
+        ML_P --> PG_ML1
+        ML_P --> S3_ML1
+    end
+    subgraph MLFLOW_S["MLflow Secondary"]
+        ML_S["MLflow Server"]
+        PG_ML2["PostgreSQL Replica"]
+        S3_ML2["S3 Bucket Replica"]
+        ML_S --> PG_ML2
+        ML_S --> S3_ML2
+    end
+    PG_ML1 -->|"PG Streaming<br/>RPO <30s"| PG_ML2
+    S3_ML1 -->|"MCG Replication<br/>RPO ~15 min"| S3_ML2
+    style MLFLOW_P fill:#1A1A1A,stroke:#EE0000,color:#fff
+    style MLFLOW_S fill:#1A1A1A,stroke:#333,color:#fff
+</div>
+</div>
+
+<p>During failover, MLflow connects to the promoted PostgreSQL replica and the replicated S3 bucket on the secondary site. The MLflow tracking URI is updated via GLB DNS failover, making the switch transparent to SDK clients.</p>
+
+<table>
+<thead><tr><th>Backend</th><th>Data Stored</th><th>Replication</th><th>RPO</th></tr></thead>
+<tbody>
+<tr><td>PostgreSQL</td><td>Experiments, runs, params, metrics</td><td>Streaming replication (WAL)</td><td>&lt;30 s</td></tr>
+<tr><td>S3 (MCG)</td><td>Model files, plots, data files</td><td>MCG bucket replication</td><td>~15 min</td></tr>
+</tbody>
+</table>
+</section>
+
+<!-- ========== SECTION 15: WORKBENCH DR ========== -->
+<section id="s15">
+<h2><span class="section-num">15</span> Workbench &amp; Notebook DR</h2>
+<div class="subtitle">RBD mirroring for PVCs, Git-based notebook versioning</div>
+<div class="heading-rule"></div>
+
+<p>Workbench DR combines multiple strategies to protect different types of data associated with data scientist workspaces.</p>
+
+<table>
+<thead><tr><th>Data Type</th><th>DR Method</th><th>RPO</th><th>Notes</th></tr></thead>
+<tbody>
+<tr><td>Notebook code (.ipynb)</td><td>Git push on save</td><td>~0 s</td><td>Automatic commit hooks recommended</td></tr>
+<tr><td>PVC data (local files)</td><td>Ceph RBD mirroring</td><td>~5 min</td><td>Crash-consistent snapshots</td></tr>
+<tr><td>Environment (pip packages)</td><td>requirements.txt in Git</td><td>~0 s</td><td>Reproducible environments</td></tr>
+<tr><td>Workbench configuration</td><td>ACM policy propagation</td><td>~1 min</td><td>Custom resource definitions</td></tr>
+<tr><td>Custom images</td><td>Mirror registry (Quay/Harbor)</td><td>~30 min</td><td>Image pull policies</td></tr>
+</tbody>
+</table>
+
+<div class="callout"><strong>Best practice:</strong> Encourage data scientists to use Git commits and S3 storage over local PVC usage. Data stored in Git and S3 has near-zero RPO, while PVC-only data relies on RBD mirroring with ~5 min RPO.</div>
+</section>
+
+<!-- ========== SECTION 16: TRAINING DATASET DR ========== -->
+<section id="s16">
+<h2><span class="section-num">16</span> Training Dataset DR</h2>
+<div class="subtitle">Large dataset replication with bandwidth planning and QoS</div>
+<div class="heading-rule"></div>
+
+<p>Training datasets are typically the largest data assets in an AI/ML platform — ranging from tens of gigabytes to multiple terabytes. Replicating these datasets requires careful bandwidth planning and QoS policies to avoid saturating inter-site links.</p>
+
+<table>
+<thead><tr><th>Dataset Size</th><th>1 Gbps (Config A min)</th><th>10 Gbps (Config A max)</th><th>100 Gbps (Config B)</th></tr></thead>
+<tbody>
+<tr><td>10 GB</td><td>~1.5 min</td><td>~10 s</td><td>~1 s</td></tr>
+<tr><td>100 GB</td><td>~15 min</td><td>~90 s</td><td>~10 s</td></tr>
+<tr><td>500 GB</td><td>~70 min</td><td>~7 min</td><td>~45 s</td></tr>
+<tr><td>1 TB</td><td>~2.5 hr</td><td>~15 min</td><td>~90 s</td></tr>
+<tr><td>5 TB</td><td>~12 hr</td><td>~70 min</td><td>~7 min</td></tr>
+</tbody>
+</table>
+
+<div class="grid-2">
+  <div class="card">
+    <div class="card-title">Bandwidth Allocation</div>
+    <div class="card-sub"><strong>60%</strong> reserved for DB replication + model serving traffic<br><strong>40%</strong> allocated for bulk data (training datasets, model artifacts)</div>
+  </div>
+  <div class="card">
+    <div class="card-title">Config B Advantage</div>
+    <div class="card-sub">100 Gbps dark fibre enables near-real-time replication of TB-scale datasets — a 5 TB dataset replicates in ~7 minutes vs ~12 hours on 1 Gbps</div>
+  </div>
+</div>
+
+<div class="callout"><strong>QoS strategy:</strong> MCG scheduled replication with traffic shaping ensures dataset replication does not impact real-time model serving or database replication. Schedule large dataset syncs during off-peak hours when possible.</div>
+</section>
+
+<!-- ========== SECTION 17: MODEL SERVING ========== -->
+<section id="s17">
+<h2><span class="section-num">17</span> Model Serving — Active/Active</h2>
+<div class="subtitle">GLB distributes inference requests 70/30 across dual KServe endpoints</div>
+<div class="heading-rule"></div>
+
+<p>Both sites run identical KServe deployments with the same model versions, serving live production inference requests simultaneously. The GLB distributes traffic 70/30 and monitors health probes to ensure only healthy instances receive requests.</p>
+
+<div class="diagram-container">
+<div class="diagram-title">Model Serving — Active/Active Architecture</div>
+<div class="mermaid">
+graph TB
+    CLIENTS["Client Applications"]
+    subgraph GLBMS["Global Load Balancer"]
+        DNS_MS["DNS Weighted Routing<br/>Health Probes /healthz + /readyz"]
+    end
+    subgraph KS_P["Primary KServe — 70%"]
+        MA["Model A v2.1"]
+        MB["Model B v1.4"]
+        MC["Model C v3.0"]
+    end
+    subgraph KS_S["Secondary KServe — 30%"]
+        MA2["Model A v2.1"]
+        MB2["Model B v1.4"]
+        MC2["Model C v3.0"]
+    end
+    CLIENTS --> DNS_MS
+    DNS_MS -->|"70%"| KS_P
+    DNS_MS -->|"30%"| KS_S
+    style GLBMS fill:#1C1C1C,stroke:#EE0000,color:#fff
+    style KS_P fill:#1A1A1A,stroke:#EE0000,color:#fff
+    style KS_S fill:#1A1A1A,stroke:#333,color:#fff
+</div>
+</div>
+
+<table>
+<thead><tr><th>Aspect</th><th>Detail</th></tr></thead>
+<tbody>
+<tr><td>Model version consistency</td><td>Enforced through Model Registry replication — metadata in &lt;30s, artifacts in ~15 min</td></tr>
+<tr><td>Health probes</td><td>/healthz (liveness) and /readyz (readiness) checked every 10s by GLB</td></tr>
+<tr><td>Canary deployments</td><td>New versions deployed to secondary first, validated with 30% traffic before primary rollout</td></tr>
+<tr><td>Autoscaling</td><td>HPA on both sites scales pods based on inference request rate and GPU utilization</td></tr>
+<tr><td>Failover behavior</td><td>GLB redirects 100% to surviving site within 60s of health probe failure</td></tr>
+</tbody>
+</table>
+</section>
+
+<!-- ========== SECTION 18: GLB CONFIGURATION ========== -->
+<section id="s18">
+<h2><span class="section-num">18</span> Global Load Balancer Configuration</h2>
+<div class="subtitle">Traffic Manager / F5 GTM, health probes, DNS TTL</div>
+<div class="heading-rule"></div>
+
+<div class="grid-2">
+  <div>
+    <h3>Config A: Azure Traffic Manager</h3>
+    <table>
+    <thead><tr><th>Setting</th><th>Value</th></tr></thead>
+    <tbody>
+    <tr><td>Routing method</td><td>Weighted round-robin</td></tr>
+    <tr><td>Primary weight</td><td>70</td></tr>
+    <tr><td>Secondary weight</td><td>30</td></tr>
+    <tr><td>Protocol</td><td>HTTPS</td></tr>
+    <tr><td>Probe path</td><td>/healthz</td></tr>
+    <tr><td>Probe interval</td><td>10 seconds</td></tr>
+    <tr><td>Probe timeout</td><td>5 seconds</td></tr>
+    <tr><td>Tolerated failures</td><td>3</td></tr>
+    <tr><td>DNS TTL</td><td>30 seconds</td></tr>
+    <tr><td>Failover time</td><td>&lt;60 s (DNS propagation)</td></tr>
+    </tbody>
+    </table>
+  </div>
+  <div>
+    <h3>Config B: F5 GTM / GSLB</h3>
+    <table>
+    <thead><tr><th>Setting</th><th>Value</th></tr></thead>
+    <tbody>
+    <tr><td>Routing method</td><td>Weighted round-robin</td></tr>
+    <tr><td>Primary weight</td><td>70</td></tr>
+    <tr><td>Secondary weight</td><td>30</td></tr>
+    <tr><td>Protocol</td><td>HTTPS</td></tr>
+    <tr><td>Probe path</td><td>/healthz</td></tr>
+    <tr><td>Probe interval</td><td>10 seconds</td></tr>
+    <tr><td>Probe timeout</td><td>5 seconds</td></tr>
+    <tr><td>Tolerated failures</td><td>3</td></tr>
+    <tr><td>DNS TTL</td><td>30 seconds</td></tr>
+    <tr><td>Failover time</td><td>&lt;30 s (direct routing)</td></tr>
+    </tbody>
+    </table>
+  </div>
+</div>
+
+<div class="callout warn"><strong>Warning:</strong> Clients must respect DNS TTL and not cache beyond the specified 30-second duration. Java applications and some HTTP libraries cache DNS indefinitely by default — configure <code>networkaddress.cache.ttl=30</code> in JVM settings.</div>
+</section>
+
+<!-- ========== SECTION 19: RTO/RPO TARGETS ========== -->
+<section id="s19">
+<h2><span class="section-num">19</span> RTO/RPO Targets — Component Breakdown</h2>
+<div class="subtitle">Three priority tiers define recovery targets</div>
+<div class="heading-rule"></div>
+
+<p>Components are classified into three priority tiers based on business impact. P0 components require near-zero downtime, while P2 components can tolerate longer recovery windows.</p>
+
+<table>
+<thead><tr><th>Tier</th><th>Component</th><th>RPO</th><th>RTO</th><th>Replication Method</th></tr></thead>
+<tbody>
+<tr><td style="color:#EE0000;font-weight:700">P0 Critical</td><td>Model Serving (KServe)</td><td>~0 s</td><td>&lt;60 s</td><td>Active/Active GLB routing</td></tr>
+<tr><td style="color:#EE0000;font-weight:700">P0 Critical</td><td>Model Registry</td><td>&lt;30 s</td><td>&lt;5 min</td><td>PostgreSQL streaming</td></tr>
+<tr><td style="color:#FF8800;font-weight:700">P1 High</td><td>DS Pipelines (metadata)</td><td>&lt;30 s</td><td>&lt;10 min</td><td>MySQL GTID semi-sync</td></tr>
+<tr><td style="color:#FF8800;font-weight:700">P1 High</td><td>MLflow</td><td>&lt;30 s</td><td>&lt;5 min</td><td>PG streaming + MCG</td></tr>
+<tr><td style="color:#FF8800;font-weight:700">P1 High</td><td>Model Artifacts</td><td>&lt;15 min</td><td>&lt;15 min</td><td>MCG bucket replication</td></tr>
+<tr><td style="color:#7EC8E3;font-weight:700">P2 Standard</td><td>Workbenches</td><td>&lt;5 min</td><td>&lt;30 min</td><td>RBD mirror + Git</td></tr>
+<tr><td style="color:#7EC8E3;font-weight:700">P2 Standard</td><td>Training Datasets</td><td>&lt;15 min</td><td>&lt;60 min</td><td>MCG scheduled replication</td></tr>
+<tr><td style="color:#7EC8E3;font-weight:700">P2 Standard</td><td>Pipeline Artifacts</td><td>&lt;15 min</td><td>&lt;30 min</td><td>MCG bucket replication</td></tr>
+</tbody>
+</table>
+
+<div class="grid-3">
+  <div class="card" style="border-top-color:#EE0000">
+    <div class="card-title" style="color:#EE0000">P0 — Critical</div>
+    <div class="card-sub">Business-stopping if unavailable. Requires near-zero downtime and automated failover.</div>
+  </div>
+  <div class="card" style="border-top-color:#FF8800">
+    <div class="card-title" style="color:#FF8800">P1 — High</div>
+    <div class="card-sub">Significant impact on ML operations. Tolerable outage of 5–15 minutes with manual intervention.</div>
+  </div>
+  <div class="card" style="border-top-color:#7EC8E3">
+    <div class="card-title" style="color:#7EC8E3">P2 — Standard</div>
+    <div class="card-sub">Important but not immediately critical. Can tolerate 30–60 minute recovery windows.</div>
+  </div>
+</div>
+</section>
+
+<!-- ========== SECTION 20: FAILOVER SITE FAILURE ========== -->
+<section id="s20">
+<h2><span class="section-num">20</span> Failover: Complete Site Failure</h2>
+<div class="subtitle">Automated GLB failover within 60 seconds, total RTO &lt;15 min</div>
+<div class="heading-rule"></div>
+
+<div class="diagram-container">
+<div class="diagram-title">Complete Site Failover — Sequence</div>
+<div class="mermaid">
+sequenceDiagram
+    participant MON as Monitoring
+    participant GLB as GLB
+    participant PRI as Primary Site
+    participant SEC as Secondary Site
+    participant OPS as Ops Team
+    Note over PRI: Site failure detected
+    MON->>GLB: Health probe failures (3x)
+    GLB->>GLB: Mark primary unhealthy (~30s)
+    GLB->>SEC: Redirect 100% traffic (~60s)
+    GLB->>OPS: Alert: failover triggered
+    OPS->>SEC: Confirm failover, initiate scaling
+    SEC->>SEC: ACM promotes cluster role (~3 min)
+    SEC->>SEC: PG replica promoted (~2 min)
+    SEC->>SEC: MySQL replica promoted (~2 min)
+    SEC->>SEC: KServe scaled to 100% (~5 min)
+    OPS->>OPS: Validate all services
+    Note over SEC: Total RTO target: <15 min
+</div>
+</div>
+
+<h3>Failover Checklist</h3>
+<table>
+<thead><tr><th>Step</th><th>Action</th><th>Time</th><th>Automated?</th></tr></thead>
+<tbody>
+<tr><td>1</td><td>GLB detects 3 consecutive health probe failures</td><td>~30 s</td><td>Yes</td></tr>
+<tr><td>2</td><td>GLB redirects 100% traffic to secondary</td><td>~60 s</td><td>Yes</td></tr>
+<tr><td>3</td><td>Operations team notified via PagerDuty/Slack</td><td>~60 s</td><td>Yes</td></tr>
+<tr><td>4</td><td>ACM promotes secondary cluster role</td><td>~3 min</td><td>Semi-auto</td></tr>
+<tr><td>5</td><td>PostgreSQL replica promoted to primary</td><td>~2 min</td><td>Auto (PGO)</td></tr>
+<tr><td>6</td><td>MySQL replica promoted to primary</td><td>~2 min</td><td>Semi-auto</td></tr>
+<tr><td>7</td><td>KServe pods scaled to 100% capacity</td><td>~5 min</td><td>Auto (HPA)</td></tr>
+<tr><td>8</td><td>Validate model serving endpoints</td><td>~2 min</td><td>Manual</td></tr>
+<tr><td>9</td><td>Validate pipeline execution</td><td>~3 min</td><td>Manual</td></tr>
+<tr><td>10</td><td>Confirm all services operational</td><td>~2 min</td><td>Manual</td></tr>
+</tbody>
+</table>
+</section>
+
+<!-- ========== SECTION 21: FAILOVER PARTIAL ========== -->
+<section id="s21">
+<h2><span class="section-num">21</span> Failover: Partial &amp; Network Partition</h2>
+<div class="subtitle">Component-level failover and split-brain prevention</div>
+<div class="heading-rule"></div>
+
+<p>Not all failures require a full site failover. Component-level failures and network partitions require nuanced responses to minimize disruption while preventing data inconsistency.</p>
+
+<table>
+<thead><tr><th>Scenario</th><th>Response</th><th>Impact</th><th>Recovery Time</th></tr></thead>
+<tbody>
+<tr><td>PostgreSQL failure</td><td>PGO auto-promotes standby via Patroni</td><td>Model Registry reads from replica</td><td>~30 s</td></tr>
+<tr><td>MySQL failure</td><td>Promote replica, pause pipeline runs</td><td>DS Pipeline runs paused</td><td>~5 min</td></tr>
+<tr><td>KServe pod failures</td><td>Kubernetes auto-restarts, HPA scales</td><td>Brief latency spike</td><td>~30 s</td></tr>
+<tr><td>MCG replication failure</td><td>Queue builds up, resumes on recovery</td><td>Increased RPO temporarily</td><td>Auto-resume</td></tr>
+<tr><td>Network partition</td><td>Secondary goes read-only, GLB routes to primary only</td><td>30% traffic rerouted</td><td>~60 s</td></tr>
+<tr><td>Submariner failure</td><td>Cross-cluster DNS fails, services use local endpoints</td><td>No cross-site service discovery</td><td>~2 min</td></tr>
+</tbody>
+</table>
+
+<div class="callout"><strong>Split-brain prevention:</strong> ACM Hub acts as the arbiter in network partition scenarios. The site that loses connectivity to the ACM Hub automatically transitions to read-only mode, preventing conflicting writes. When connectivity is restored, ACM reconciles state before re-enabling writes.</div>
+</section>
+
+<!-- ========== SECTION 22: FAILBACK PROCEDURES ========== -->
+<section id="s22">
+<h2><span class="section-num">22</span> Failback Procedures</h2>
+<div class="subtitle">Gradual traffic restoration: 10% &rarr; 30% &rarr; 70%</div>
+<div class="heading-rule"></div>
+
+<div class="diagram-container">
+<div class="diagram-title">Failback — Phased Traffic Restoration</div>
+<div class="mermaid">
+sequenceDiagram
+    participant OPS as Ops Team
+    participant PRI as Primary (Restored)
+    participant ACM as ACM Hub
+    participant GLB as GLB
+    participant SEC as Secondary (Active)
+    Note over PRI: Phase 0: Data Resync (2-8 hrs)
+    OPS->>PRI: Restore infrastructure
+    PRI->>PRI: PG base backup from secondary
+    PRI->>PRI: MySQL GTID resync
+    PRI->>PRI: MCG bucket resync
+    OPS->>ACM: Validate cluster health
+    Note over GLB: Phase 1: Canary (10/90)
+    OPS->>GLB: Set weights 10% / 90%
+    OPS->>OPS: Monitor 30 min: errors, latency
+    Note over GLB: Phase 2: Partial (30/70)
+    OPS->>GLB: Set weights 30% / 70%
+    OPS->>OPS: Monitor 30 min: replication lag
+    Note over GLB: Phase 3: Restored (70/30)
+    OPS->>GLB: Set weights 70% / 30%
+    OPS->>OPS: Confirm normal operations
+    Note over PRI: Total failback: 4-12 hours
+</div>
+</div>
+
+<table>
+<thead><tr><th>Phase</th><th>Traffic Split</th><th>Duration</th><th>Validation Criteria</th></tr></thead>
+<tbody>
+<tr><td>Phase 0: Data Resync</td><td>0% / 100%</td><td>2–8 hours</td><td>PG, MySQL, MCG fully synced; zero replication lag</td></tr>
+<tr><td>Phase 1: Canary</td><td>10% / 90%</td><td>30 min monitor</td><td>Error rate &lt;0.1%, p99 latency &lt;500ms, data integrity OK</td></tr>
+<tr><td>Phase 2: Partial</td><td>30% / 70%</td><td>30 min monitor</td><td>Replication lag &lt;30s, resource utilization &lt;80%</td></tr>
+<tr><td>Phase 3: Restored</td><td>70% / 30%</td><td>Ongoing</td><td>Normal operations confirmed, all metrics green</td></tr>
+</tbody>
+</table>
+
+<div class="callout"><strong>Rollback gate:</strong> At each phase, if validation criteria are not met within the monitoring window, immediately roll back to the previous phase and investigate. Never proceed to the next phase with degraded metrics.</div>
+</section>
+
+<!-- ========== SECTION 23: MONITORING ========== -->
+<section id="s23">
+<h2><span class="section-num">23</span> Monitoring &amp; Alerting</h2>
+<div class="subtitle">Key metrics, alert thresholds, and DR Readiness dashboard</div>
+<div class="heading-rule"></div>
+
+<p>ACM observability provides a single pane of glass across the DR topology. The following metrics and thresholds are critical for maintaining DR readiness.</p>
+
+<table>
+<thead><tr><th>Metric</th><th>Warning</th><th>Critical</th><th>Source</th></tr></thead>
+<tbody>
+<tr><td>PG replication lag</td><td>&gt;30 s</td><td>&gt;60 s</td><td>pg_stat_replication</td></tr>
+<tr><td>MySQL replication lag</td><td>&gt;30 s</td><td>&gt;60 s</td><td>SHOW SLAVE STATUS</td></tr>
+<tr><td>MCG replication queue</td><td>&gt;500 objects</td><td>&gt;1000 objects</td><td>NooBaa metrics</td></tr>
+<tr><td>Submariner connectivity</td><td>Degraded</td><td>Lost</td><td>Submariner health</td></tr>
+<tr><td>KServe p99 latency</td><td>&gt;300 ms</td><td>&gt;500 ms</td><td>Istio/KServe metrics</td></tr>
+<tr><td>KServe error rate</td><td>&gt;0.5%</td><td>&gt;1%</td><td>Istio/KServe metrics</td></tr>
+<tr><td>ODF cluster health</td><td>Warning</td><td>Error</td><td>Ceph health status</td></tr>
+<tr><td>Cross-site bandwidth</td><td>&gt;70%</td><td>&gt;80%</td><td>Network monitoring</td></tr>
+<tr><td>ACM policy compliance</td><td>&lt;95%</td><td>&lt;90%</td><td>ACM governance</td></tr>
+<tr><td>Certificate expiry</td><td>&lt;30 days</td><td>&lt;7 days</td><td>cert-manager</td></tr>
+</tbody>
+</table>
+
+<div class="callout"><strong>DR Readiness Score:</strong> A composite Grafana dashboard metric (0–100) calculated from replication lag, connectivity status, policy compliance, and certificate health. Score &gt;90 = Ready, 70–90 = Degraded, &lt;70 = Not Ready. Alert on any transition below 90.</div>
+</section>
+
+<!-- ========== SECTION 24: SECURITY ========== -->
+<section id="s24">
+<h2><span class="section-num">24</span> Security Considerations</h2>
+<div class="subtitle">mTLS, encryption, RBAC, and secrets replication</div>
+<div class="heading-rule"></div>
+
+<table>
+<thead><tr><th>Layer</th><th>Technology</th><th>Detail</th></tr></thead>
+<tbody>
+<tr><td>Transport encryption</td><td>mTLS via Submariner + cert-manager</td><td>All cross-site traffic encrypted with mutual TLS</td></tr>
+<tr><td>DB replication encryption</td><td>TLS 1.3</td><td>PostgreSQL and MySQL replication streams encrypted</td></tr>
+<tr><td>S3 transport</td><td>HTTPS (TLS 1.2+)</td><td>MCG replication over encrypted HTTPS</td></tr>
+<tr><td>Storage at rest</td><td>ODF cluster-wide encryption (LUKS2)</td><td>All Ceph OSDs encrypted at rest</td></tr>
+<tr><td>S3 at rest</td><td>SSE-S3 with AES-256</td><td>Server-side encryption for all S3 objects</td></tr>
+<tr><td>Identity &amp; RBAC</td><td>ACM RBAC policy propagation</td><td>Consistent roles and bindings across sites</td></tr>
+<tr><td>Service accounts</td><td>Short-lived tokens</td><td>Bound service account tokens with auto-rotation</td></tr>
+<tr><td>Secrets management</td><td>Sealed Secrets / External Secrets Operator</td><td>Cross-site secret replication with encryption</td></tr>
+<tr><td>Network policies</td><td>ACM network policy propagation</td><td>Consistent NetworkPolicy across clusters</td></tr>
+<tr><td>Audit logging</td><td>OCP audit logs &rarr; central SIEM</td><td>All API server actions logged and shipped</td></tr>
+</tbody>
+</table>
+</section>
+
+<!-- ========== SECTION 25: DR TESTING ========== -->
+<section id="s25">
+<h2><span class="section-num">25</span> DR Testing Strategy</h2>
+<div class="subtitle">Quarterly drills, chaos engineering, and automated validation</div>
+<div class="heading-rule"></div>
+
+<table>
+<thead><tr><th>Frequency</th><th>Test Type</th><th>Duration</th><th>Scope</th></tr></thead>
+<tbody>
+<tr><td>Monthly</td><td>Component failover tests</td><td>1–2 hours</td><td>PG, MySQL, KServe individual failovers</td></tr>
+<tr><td>Quarterly</td><td>Full site failover drill</td><td>4–8 hours</td><td>Complete primary site failure simulation</td></tr>
+<tr><td>Quarterly</td><td>Failback drill</td><td>4–12 hours</td><td>Full phased failback procedure</td></tr>
+<tr><td>Quarterly</td><td>Network partition test</td><td>2–4 hours</td><td>Simulate inter-site link failure</td></tr>
+<tr><td>Quarterly</td><td>Runbook validation</td><td>4–8 hours</td><td>Execute all runbooks, verify accuracy</td></tr>
+<tr><td>Continuous</td><td>Chaos engineering</td><td>Ongoing</td><td>Kraken/Litmus — random pod/node/network failures</td></tr>
+<tr><td>Monthly</td><td>Data consistency audit</td><td>2–4 hours</td><td>Verify replication integrity across all stores</td></tr>
+</tbody>
+</table>
+
+<div class="callout"><strong>Chaos engineering tools:</strong> Use <strong>Kraken</strong> (Red Hat) or <strong>Litmus</strong> (CNCF) for continuous chaos testing. Inject random pod deletions, node failures, network latency, and partition scenarios. Run during business hours to validate real-world resilience.</div>
+</section>
+
+<!-- ========== SECTION 26: COST ========== -->
+<section id="s26">
+<h2><span class="section-num">26</span> Cost Considerations</h2>
+<div class="subtitle">Config A: $14K–$55K/mo vs Config B: $25K–$107K/mo</div>
+<div class="heading-rule"></div>
+
+<table>
+<thead><tr><th>Cost Category</th><th>Config A (Hybrid Cloud)</th><th>Config B (Sovereign)</th></tr></thead>
+<tbody>
+<tr><td>Compute (secondary site)</td><td>$8K–$25K (ARO nodes)</td><td>$15K–$40K (hardware amortized)</td></tr>
+<tr><td>Network connectivity</td><td>$1K–$10K (ExpressRoute)</td><td>$5K–$50K (dark fibre lease)</td></tr>
+<tr><td>Storage</td><td>$2K–$8K (Azure managed disks)</td><td>$3K–$10K (SAN/NAS amortized)</td></tr>
+<tr><td>Bandwidth / egress</td><td>$500–$5K (Azure egress)</td><td>Included in fibre lease</td></tr>
+<tr><td>ACM subscription</td><td>$2K–$5K</td><td>$2K–$5K</td></tr>
+<tr><td>Monitoring / tooling</td><td>$500–$2K</td><td>$500–$2K</td></tr>
+<tr><td style="color:#EE0000;font-weight:700">Total monthly</td><td style="color:#EE0000;font-weight:700">$14K–$55K</td><td style="color:#EE0000;font-weight:700">$25K–$107K</td></tr>
+</tbody>
+</table>
+
+<div class="grid-2">
+  <div class="card">
+    <div class="card-title">Config A — Best For</div>
+    <div class="card-sub">Smaller deployments, OpEx-preferred budgets, organizations already invested in Azure, teams wanting elastic burst capacity for training workloads</div>
+  </div>
+  <div class="card">
+    <div class="card-title">Config B — Best For</div>
+    <div class="card-sub">Large-scale regulated environments, CapEx-preferred budgets, organizations with existing data center capacity, maximum bandwidth requirements</div>
+  </div>
+</div>
+</section>
+
+<!-- ========== SECTION 27: CONFIG COMPARISON ========== -->
+<section id="s27">
+<h2><span class="section-num">27</span> Config A vs Config B — Side-by-Side</h2>
+<div class="subtitle">Choose based on sovereignty, bandwidth, and cost model requirements</div>
+<div class="heading-rule"></div>
+
+<table>
+<thead><tr><th>Dimension</th><th>Config A: Hybrid Cloud</th><th>Config B: Sovereign</th></tr></thead>
+<tbody>
+<tr><td>Deployment model</td><td>On-Prem + Azure Red Hat OpenShift</td><td>On-Prem DC1 + On-Prem DC2</td></tr>
+<tr><td>Network primary</td><td>ExpressRoute (1–10 Gbps)</td><td>Dark Fibre (10–100 Gbps)</td></tr>
+<tr><td>Network backup</td><td>IPSec VPN (1.25 Gbps)</td><td>MPLS VPN (1–10 Gbps)</td></tr>
+<tr><td>Latency</td><td>5–15 ms</td><td>&lt;1–5 ms</td></tr>
+<tr><td>Data sovereignty</td><td>Partial (data in Azure)</td><td>Full (all data on-prem)</td></tr>
+<tr><td>Scalability</td><td>Elastic (cloud burst)</td><td>Fixed (hardware capacity)</td></tr>
+<tr><td>Cost model</td><td>OpEx (pay-as-you-go)</td><td>CapEx + OpEx</td></tr>
+<tr><td>Monthly cost range</td><td>$14K–$55K</td><td>$25K–$107K</td></tr>
+<tr><td>GLB technology</td><td>Azure Traffic Manager</td><td>F5 GTM / GSLB</td></tr>
+<tr><td>Failover speed</td><td>&lt;60 s (DNS propagation)</td><td>&lt;30 s (direct routing)</td></tr>
+<tr><td>Regulatory fit</td><td>Standard industries</td><td>Finance, government, healthcare</td></tr>
+<tr><td>Burst capacity</td><td>Yes (Azure scale-out)</td><td>Limited to physical hardware</td></tr>
+<tr><td>Operational complexity</td><td>Medium (managed ARO)</td><td>Higher (self-managed DC2)</td></tr>
+</tbody>
+</table>
+</section>
+
+<!-- ========== SECTION 28: COMPONENT DR MAPPING ========== -->
+<section id="s28">
+<h2><span class="section-num">28</span> Component DR Mapping</h2>
+<div class="subtitle">Every RHOAI component mapped to DR method and RPO target</div>
+<div class="heading-rule"></div>
+
+<div class="diagram-container">
+<div class="diagram-title">Component &rarr; DR Method &rarr; RPO Mapping</div>
+<div class="mermaid">
+graph LR
+    subgraph COMPONENTS["RHOAI Components"]
+        C1["Model Serving<br/>(KServe)"]
+        C2["Model Registry"]
+        C3["DS Pipelines"]
+        C4["MLflow"]
+        C5["Workbenches"]
+        C6["Training Data"]
+        C7["Model Artifacts"]
+    end
+    subgraph METHODS["DR Methods"]
+        M1["Active/Active<br/>GLB Routing"]
+        M2["PostgreSQL<br/>Streaming"]
+        M3["MySQL GTID<br/>Semi-Sync"]
+        M4["MCG Bucket<br/>Replication"]
+        M5["Ceph RBD<br/>Mirroring"]
+        M6["GitOps<br/>ArgoCD"]
+    end
+    subgraph RPO["RPO Targets"]
+        R1["~0 s"]
+        R2["<30 s"]
+        R3["~30 s"]
+        R4["~15 min"]
+        R5["~5 min"]
+        R0["~0 s"]
+    end
+    C1 --> M1 --> R1
+    C2 --> M2 --> R2
+    C3 --> M3 --> R3
+    C3 --> M6 --> R0
+    C3 --> M4 --> R4
+    C4 --> M2
+    C4 --> M4
+    C5 --> M5 --> R5
+    C5 --> M6
+    C6 --> M4
+    C7 --> M4
+    style COMPONENTS fill:#1A1A1A,stroke:#EE0000,color:#fff
+    style METHODS fill:#1A1A1A,stroke:#333,color:#fff
+    style RPO fill:#1C1C1C,stroke:#EE0000,color:#fff
+</div>
+</div>
+
+<table>
+<thead><tr><th>Component</th><th>Primary DR Method</th><th>Secondary DR Method</th><th>RPO</th><th>RTO</th></tr></thead>
+<tbody>
+<tr><td>Model Serving</td><td>Active/Active GLB routing</td><td>—</td><td>~0 s</td><td>&lt;60 s</td></tr>
+<tr><td>Model Registry</td><td>PostgreSQL streaming</td><td>pgBackRest backups</td><td>&lt;30 s</td><td>&lt;5 min</td></tr>
+<tr><td>DS Pipelines</td><td>MySQL GTID + GitOps + MCG</td><td>MySQL dump backups</td><td>0–15 min</td><td>&lt;10 min</td></tr>
+<tr><td>MLflow</td><td>PG streaming + MCG</td><td>pgBackRest + S3 versioning</td><td>&lt;30 s / &lt;15 min</td><td>&lt;5 min</td></tr>
+<tr><td>Workbenches</td><td>RBD mirror + Git</td><td>PVC snapshots</td><td>&lt;5 min</td><td>&lt;30 min</td></tr>
+<tr><td>Training Data</td><td>MCG scheduled replication</td><td>S3 versioning</td><td>&lt;15 min</td><td>&lt;60 min</td></tr>
+<tr><td>Model Artifacts</td><td>MCG bucket replication</td><td>S3 versioning + checksums</td><td>&lt;15 min</td><td>&lt;15 min</td></tr>
+</tbody>
+</table>
+</section>
+
+<!-- ========== SECTION 29: IMPLEMENTATION ROADMAP ========== -->
+<section id="s29">
+<h2><span class="section-num">29</span> Implementation Roadmap</h2>
+<div class="subtitle">16-week phased timeline with overlapping deliverables</div>
+<div class="heading-rule"></div>
+
+<div class="diagram-container">
+<div class="diagram-title">16-Week Implementation Timeline</div>
+<div class="mermaid">
+gantt
+    title RHOAI DR Implementation — 16 Week Plan
+    dateFormat  YYYY-MM-DD
+    axisFormat  Week %W
+    section Phase 1: Foundation
+    Network connectivity     :a1, 2026-01-05, 2w
+    ACM Hub deployment       :a2, 2026-01-12, 2w
+    Submariner setup         :a3, 2026-01-19, 1w
+    ODF deployment (both)    :a4, 2026-01-19, 2w
+    section Phase 2: Replication
+    MCG bucket replication   :b1, 2026-01-19, 2w
+    PostgreSQL streaming     :b2, 2026-01-26, 2w
+    MySQL GTID replication   :b3, 2026-02-02, 2w
+    Ceph RBD mirroring       :b4, 2026-02-09, 1w
+    section Phase 3: Application DR
+    Model Registry DR        :c1, 2026-02-02, 2w
+    DS Pipelines DR          :c2, 2026-02-09, 3w
+    MLflow DR                :c3, 2026-02-16, 2w
+    Model Serving A/A        :c4, 2026-02-23, 2w
+    Workbench DR             :c5, 2026-03-02, 2w
+    section Phase 4: Validation
+    GLB configuration        :d1, 2026-03-09, 1w
+    Monitoring setup         :d2, 2026-03-09, 2w
+    DR testing (full drill)  :d3, 2026-03-16, 2w
+    Documentation            :d4, 2026-03-23, 2w
+</div>
+</div>
+
+<table>
+<thead><tr><th>Phase</th><th>Weeks</th><th>Key Deliverables</th><th>Dependencies</th></tr></thead>
+<tbody>
+<tr><td>Phase 1: Foundation</td><td>1–4</td><td>Network connectivity, ACM Hub, Submariner, ODF on both sites</td><td>Infrastructure provisioning</td></tr>
+<tr><td>Phase 2: Replication</td><td>3–8</td><td>MCG, PostgreSQL, MySQL, RBD replication configured and validated</td><td>Phase 1 (ODF, network)</td></tr>
+<tr><td>Phase 3: Application DR</td><td>5–14</td><td>All RHOAI components DR-enabled: Registry, Pipelines, MLflow, Serving, Workbenches</td><td>Phase 2 (replication)</td></tr>
+<tr><td>Phase 4: Validation</td><td>11–16</td><td>GLB, monitoring, full DR drill, documentation, runbooks</td><td>Phase 3 (application DR)</td></tr>
+</tbody>
+</table>
+</section>
+
+<!-- ========== SECTION 30: KEY TAKEAWAYS ========== -->
+<section id="s30">
+<h2><span class="section-num">30</span> Key Takeaways</h2>
+<div class="subtitle">Six principles for successful RHOAI disaster recovery</div>
+<div class="heading-rule"></div>
+
+<div class="grid-3">
+  <div class="card">
+    <div class="card-title">1. Active/Active Is Essential</div>
+    <div class="card-sub">The 70/30 traffic split continuously validates the secondary site with real production traffic — eliminating the risk of discovering DR failures during an actual disaster.</div>
+  </div>
+  <div class="card">
+    <div class="card-title">2. Component-Level DR</div>
+    <div class="card-sub">Each RHOAI component has unique data characteristics. Tailored replication per component (PG streaming, MySQL GTID, MCG, RBD) optimizes RPO/RTO without over-engineering.</div>
+  </div>
+  <div class="card">
+    <div class="card-title">3. ACM as Control Plane</div>
+    <div class="card-sub">Centralized governance via ACM Hub ensures consistent policies, RBAC, and observability across the topology — and acts as the split-brain arbiter.</div>
+  </div>
+  <div class="card">
+    <div class="card-title">4. Gradual Failback</div>
+    <div class="card-sub">Phased traffic restoration (10% &rarr; 30% &rarr; 70%) with validation gates at each stage minimizes the risk of cascading failures during recovery.</div>
+  </div>
+  <div class="card">
+    <div class="card-title">5. Test Continuously</div>
+    <div class="card-sub">Quarterly full-site drills combined with continuous chaos engineering (Kraken/Litmus) maintain DR confidence and keep runbooks current.</div>
+  </div>
+  <div class="card">
+    <div class="card-title">6. Choose Config by Requirements</div>
+    <div class="card-sub">Config A for cloud flexibility and elastic capacity. Config B for full data sovereignty and maximum bandwidth. Both deliver the same DR guarantees.</div>
+  </div>
+</div>
+</section>
+
+<!-- ========== SECTION 31: APPENDIX ========== -->
+<section id="s31">
+<h2><span class="section-num">31</span> Appendix: Port Matrix &amp; Component Versions</h2>
+<div class="subtitle">Inter-site communication requirements and software versions</div>
+<div class="heading-rule"></div>
+
+<h3>Port Matrix — Inter-Site Communication</h3>
+<table>
+<thead><tr><th>Service</th><th>Port</th><th>Protocol</th><th>Direction</th><th>Purpose</th></tr></thead>
+<tbody>
+<tr><td>OCP API Server</td><td>6443</td><td>TCP</td><td>Bidirectional</td><td>Kubernetes API access</td></tr>
+<tr><td>OCP Apps (HTTPS)</td><td>443</td><td>TCP</td><td>Bidirectional</td><td>Application routes, S3 (MCG)</td></tr>
+<tr><td>OCP Apps (HTTP)</td><td>80</td><td>TCP</td><td>Bidirectional</td><td>HTTP redirect to HTTPS</td></tr>
+<tr><td>Submariner IPSec</td><td>4500</td><td>UDP</td><td>Bidirectional</td><td>Cross-cluster tunnel (NAT-T)</td></tr>
+<tr><td>Submariner tunnel</td><td>4490</td><td>TCP</td><td>Bidirectional</td><td>Cross-cluster data plane</td></tr>
+<tr><td>Submariner metrics</td><td>8080</td><td>TCP</td><td>Hub &larr; Managed</td><td>Prometheus metrics</td></tr>
+<tr><td>PostgreSQL</td><td>5432</td><td>TCP</td><td>Primary &rarr; Replica</td><td>Streaming replication</td></tr>
+<tr><td>MySQL</td><td>3306</td><td>TCP</td><td>Primary &rarr; Replica</td><td>GTID replication</td></tr>
+<tr><td>Ceph Monitor</td><td>6789</td><td>TCP</td><td>Bidirectional</td><td>RBD mirroring control</td></tr>
+<tr><td>Ceph OSD</td><td>6800–7300</td><td>TCP</td><td>Bidirectional</td><td>RBD mirroring data</td></tr>
+<tr><td>Thanos Query</td><td>10901</td><td>TCP</td><td>Hub &larr; Managed</td><td>Cross-cluster metrics</td></tr>
+<tr><td>Grafana</td><td>3000</td><td>TCP</td><td>Hub only</td><td>Dashboard access</td></tr>
+<tr><td>Alertmanager</td><td>9093</td><td>TCP</td><td>Hub &larr; Managed</td><td>Alert routing</td></tr>
+</tbody>
+</table>
+
+<h3>Component Version Matrix</h3>
+<table>
+<thead><tr><th>Component</th><th>Version</th><th>Notes</th></tr></thead>
+<tbody>
+<tr><td>Red Hat OpenShift AI</td><td>3.4</td><td>AI/ML platform</td></tr>
+<tr><td>OpenShift Container Platform</td><td>4.14+</td><td>Kubernetes distribution</td></tr>
+<tr><td>Red Hat ACM</td><td>2.9+</td><td>Multi-cluster management</td></tr>
+<tr><td>OpenShift Data Foundation</td><td>4.14+</td><td>Storage (Ceph + MCG)</td></tr>
+<tr><td>Submariner</td><td>0.16+</td><td>Cross-cluster networking</td></tr>
+<tr><td>Crunchy PGO</td><td>5.5+</td><td>PostgreSQL operator</td></tr>
+<tr><td>PostgreSQL</td><td>15.x</td><td>Model Registry, MLflow backend</td></tr>
+<tr><td>MySQL</td><td>8.0.x</td><td>DS Pipelines metadata</td></tr>
+<tr><td>KServe</td><td>0.11+</td><td>Model serving runtime</td></tr>
+<tr><td>MLflow</td><td>2.x</td><td>Experiment tracking</td></tr>
+<tr><td>ArgoCD</td><td>2.9+</td><td>GitOps engine</td></tr>
+<tr><td>cert-manager</td><td>1.13+</td><td>Certificate management</td></tr>
+</tbody>
+</table>
+</section>
+
+<!-- ===== PAGE FOOTER ===== -->
+<div class="page-footer">
+  <strong>RED HAT</strong> OpenShift AI — Disaster Recovery Architecture &middot; Abhishek Vijra &middot; 2026
+</div>
+
+</div><!-- end .main -->
+
+<!-- ===== SCROLLSPY SCRIPT ===== -->
+<script>
+document.addEventListener('DOMContentLoaded', function() {
+  // Initialize Mermaid with dark theme
+  if (typeof mermaid !== 'undefined') {
+    mermaid.initialize({
+      startOnLoad: true,
+      theme: 'dark',
+      themeVariables: {
+        primaryColor: '#2a0a0a',
+        primaryTextColor: '#fff',
+        primaryBorderColor: '#EE0000',
+        lineColor: '#EE0000',
+        secondaryColor: '#1C1C1C',
+        tertiaryColor: '#1A1A1A',
+        fontFamily: 'Red Hat Text, sans-serif',
+        fontSize: '13px',
+        noteBkgColor: '#1C1C1C',
+        noteTextColor: '#C8C8C8',
+        noteBorderColor: '#EE0000',
+        actorBkg: '#1C1C1C',
+        actorTextColor: '#fff',
+        actorBorder: '#EE0000',
+        signalColor: '#C8C8C8',
+        signalTextColor: '#fff',
+        labelBoxBkgColor: '#1C1C1C',
+        labelBoxBorderColor: '#EE0000',
+        labelTextColor: '#fff',
+        loopTextColor: '#C8C8C8',
+        activationBorderColor: '#EE0000',
+        activationBkgColor: '#2a0a0a',
+        sequenceNumberColor: '#fff',
+        sectionBkgColor: '#1A1A1A',
+        altSectionBkgColor: '#1C1C1C',
+        sectionBkgColor2: '#222',
+        taskBkgColor: '#EE0000',
+        taskTextColor: '#fff',
+        taskTextDarkColor: '#fff',
+        taskBorderColor: '#CC0000',
+        activeTaskBkgColor: '#CC0000',
+        activeTaskBorderColor: '#EE0000',
+        gridColor: '#333',
+        doneTaskBkgColor: '#444',
+        doneTaskBorderColor: '#555',
+        critBkgColor: '#EE0000',
+        todayLineColor: '#EE0000',
+        edgeLabelBackground: '#1C1C1C'
+      },
+      flowchart: { curve: 'basis', padding: 20 },
+      sequence: { mirrorActors: false, messageMargin: 40 },
+      gantt: { titleTopMargin: 10, barHeight: 24, barGap: 6, topPadding: 40, leftPadding: 100, gridLineStartPadding: 20, fontSize: 12, numberSectionStyles: 4 }
+    });
+  }
+
+  // Scrollspy
+  var links = document.querySelectorAll('.sidebar a');
+  var sections = document.querySelectorAll('section[id]');
+  function onScroll() {
+    var scrollPos = window.scrollY + 120;
+    var current = '';
+    sections.forEach(function(section) {
+      if (section.offsetTop <= scrollPos) {
+        current = section.getAttribute('id');
+      }
+    });
+    links.forEach(function(link) {
+      link.classList.remove('active');
+      if (link.getAttribute('href') === '#' + current) {
+        link.classList.add('active');
+      }
+    });
+  }
+  window.addEventListener('scroll', onScroll);
+  onScroll();
+});
+</script>
+</body>
+</html>
